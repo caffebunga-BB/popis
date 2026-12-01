@@ -1,0 +1,553 @@
+<title>Popisna lista Šank</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one narrow column, sticky summary bar on top, collapsible article groups, one count field per row. */
+:root{
+  --bg:#f6f6f3; --surface:#ffffff; --fg:#1d2420; --muted:#66706a; --line:#dcdfd9;
+  --accent:#1f5f4a; --accent-fg:#ffffff; --field:#fffbe6; --field-line:#d9c76a;
+  --short:#b3261e; --over:#1f6b3a; --head:#e9ebe6;
+  --font-display:'Space Grotesk',system-ui,sans-serif; --font-body:'Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141917; --surface:#1c2320; --fg:#e8ece9; --muted:#97a19b; --line:#2e3833;
+  --accent:#5fc3a0; --accent-fg:#0d1511; --field:#2a2812; --field-line:#7c6f2a;
+  --short:#ff8a80; --over:#7fd69b; --head:#242c28; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141917; --surface:#1c2320; --fg:#e8ece9; --muted:#97a19b; --line:#2e3833;
+  --accent:#5fc3a0; --accent-fg:#0d1511; --field:#2a2812; --field-line:#7c6f2a;
+  --short:#ff8a80; --over:#7fd69b; --head:#242c28; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.35;
+  padding-block:0 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:720px;margin:0 auto}
+h1{font-family:var(--font-display);font-size:26px;margin:18px 0 2px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 12px;font-size:13px}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:8px 0 10px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.seg{display:grid;grid-template-columns:repeat(5,1fr);background:var(--head);border-radius:8px;padding:3px;gap:3px}
+.seg button{border:0;background:transparent;color:var(--muted);font:600 13px var(--font-body);padding:8px 1px;border-radius:6px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.stats{display:flex;gap:16px;flex-wrap:wrap;align-items:baseline;font-variant-numeric:tabular-nums}
+.stat b{font-family:var(--font-display);font-size:18px}
+.stat span{color:var(--muted);font-size:12px;display:block}
+.tools{display:flex;gap:8px}
+.tools input{flex:1;min-width:0;font:inherit;padding:9px 10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:8px}
+.tools button{font:600 13px var(--font-body);padding:9px 12px;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:8px;cursor:pointer}
+.tools button.warn{background:var(--short);color:#fff;border-color:var(--short)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+details{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:var(--head);font-family:var(--font-display);font-weight:700;font-size:17px}
+summary::-webkit-details-marker{display:none}
+summary small{font:500 12px var(--font-body);color:var(--muted);font-variant-numeric:tabular-nums}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:4px 10px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
+.row[hidden]{display:none!important}
+.name{font-weight:500;overflow-wrap:anywhere}
+.meta{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums;grid-column:1}
+.meta .k{display:inline-block;min-width:3.2em}
+.in{grid-column:2;grid-row:1 / span 2;font:600 18px var(--font-display);text-align:right;padding:10px;border:1.5px solid var(--field-line);background:var(--field);color:var(--fg);border-radius:8px;width:100%;font-variant-numeric:tabular-nums}
+.diff{grid-column:1 / -1;display:none;justify-content:space-between;font-size:13px;font-variant-numeric:tabular-nums;padding-top:2px}
+body.obr .diff.on{display:flex}
+.pr{grid-column:1 / -1;display:none;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+body.obr .pr{display:flex}
+.pb{font:600 12.5px var(--font-body);padding:6px 9px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+.pb.ok{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.pb[hidden]{display:none!important}
+.pin{width:100px;font:600 15px var(--font-display);text-align:right;padding:6px 8px;border:1.5px solid var(--field-line);background:var(--field);color:var(--fg);border-radius:6px;font-variant-numeric:tabular-nums}
+.sr{grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.sr[hidden]{display:none}
+.cnt{color:var(--accent);font-weight:600}
+#s-cons-wrap{display:none}body.obr #s-cons-wrap.on{display:block}
+.neg{color:var(--short);font-weight:600}.pos{color:var(--over);font-weight:600}.zero{color:var(--muted)}
+.price{display:none}body.obr .price{display:inline}
+.empty{padding:24px 0;color:var(--muted);text-align:center}
+.foot{margin-top:18px;color:var(--muted);font-size:12.5px}
+.pbtn{font:600 15px var(--font-body);padding:12px 18px;border:0;border-radius:8px;background:var(--accent);color:var(--accent-fg);cursor:pointer}
+.pbtn[disabled]{opacity:.6;cursor:default}
+.pbtn.alt{background:var(--surface);color:var(--fg);border:1px solid var(--line)}
+.sbtns{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+#scan-prev{display:block;max-width:100%;max-height:220px;border:1px solid var(--line);border-radius:8px;margin:6px 0}
+.srs{margin-top:12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.srs h3{font-family:var(--font-display);font-size:16px;margin:0 0 6px}
+.sl{display:grid;grid-template-columns:48px minmax(0,1fr) 62px 20px 84px;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:13.5px;font-variant-numeric:tabular-nums}
+.sl .sn{overflow-wrap:anywhere}
+.sl .so{text-align:right;color:var(--muted)}
+.sl .sa{text-align:center;color:var(--muted)}
+.sl input{width:100%;font:600 14px var(--font-display);text-align:right;padding:6px;border:1.5px solid var(--field-line);background:var(--field);color:var(--fg);border-radius:6px}
+.sl.chg .sn{font-weight:600}
+.srs label.opt{display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 0}
+.srs .dt{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:14px}
+.srs .dt input{flex:1;min-width:0;font:inherit;padding:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:6px}
+.srs details{margin-top:8px;background:transparent;border:0}
+.srs summary{background:transparent;padding:4px 0;font:600 13px var(--font-body);color:var(--muted)}
+.hint{color:var(--muted);font-size:13px;margin:14px 0 8px}
+.only{display:flex;gap:8px;align-items:center;font-size:14px;margin-bottom:10px}
+.rh h2{font-family:var(--font-display);font-size:22px;margin:6px 0 2px}
+.rh p{margin:0;color:var(--muted);font-size:13px}
+.sumbox{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.sumbox div{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px}
+.sumbox span{display:block;color:var(--muted);font-size:12px}
+.sumbox b{font-family:var(--font-display);font-size:17px;font-variant-numeric:tabular-nums}
+.tw{overflow-x:auto}
+table.rt{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;min-width:560px}
+.rt th{background:var(--head);text-align:left;padding:6px;border:1px solid var(--line);font-size:12px}
+.rt td{padding:5px 6px;border:1px solid var(--line)}
+.rt td.n,.rt th.n{text-align:right;padding-right:10px}
+.rt tr.g td{background:var(--head);font-family:var(--font-display);font-weight:700}
+.rt thead{display:table-header-group}
+@media print{
+  :root,:root:not([data-theme="light"]),:root[data-theme="dark"]{--bg:#fff;--surface:#fff;--fg:#000;--muted:#444;--line:#777;--head:#e4e4e4;--short:#a00;--over:#060;color-scheme:light}
+  @page{size:A4 portrait;margin:10mm}
+  body{padding:0;background:#fff;font-size:11px}
+  body::before{display:none}
+  .bar,.foot,.noprint,h1,.sub{display:none!important}
+  .tw{overflow:visible}
+  table.rt{font-size:10px;min-width:0}
+  .rt tr{break-inside:avoid}
+  .rt td{padding:2px 4px}
+  .rt td.n,.rt th.n{padding-right:8px}
+  .tw{padding-right:2px}
+  .sumbox{margin:6px 0}
+}
+</style>
+
+<div class="wrap">
+  <h1>Popisna lista Šank</h1>
+  <p class="sub" id="sub"></p>
+  <div class="bar">
+    <div class="seg" role="group" aria-label="Prikaz">
+      <button id="m-pop" aria-pressed="true">Popis</button>
+      <button id="m-obr" aria-pressed="false">Obračun</button>
+      <button id="m-isp" aria-pressed="false">Ispis</button>
+      <button id="m-pdf" aria-pressed="false">PDF</button>
+      <button id="m-scan" aria-pressed="false">Skeniraj</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="s-cnt">0 / 0</b><span>uneseno</span></div>
+      <div class="stat obr-only" id="s-val-wrap" hidden><b id="s-val">0,00 KM</b><span>razlika u vrijednosti</span></div>
+      <div class="stat" id="s-cons-wrap"><b id="s-cons"></b><span>potrošnja (brojčanik)</span></div>
+    </div>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Traži artikl ili šifru" autocomplete="off">
+      <button id="reset">Obriši unos</button>
+    </div>
+  </div>
+  <div id="list"></div>
+  <div id="scanp" hidden>
+    <p class="hint">Slikajte ispisanu popisnu listu: cijeli list, ravan i dobro osvijetljen. Aplikacija očita stanja i pokaže ih na provjeru prije nego ih primijeni.</p>
+    <div class="sbtns">
+      <button id="scan-cam" class="pbtn">Slikaj</button>
+      <button id="scan-pick" class="pbtn alt">Odaberi sliku</button>
+      <button id="scan-stop" class="pbtn alt" hidden>Zaustavi</button>
+    </div>
+    <input type="file" id="scan-f1" accept="image/*" capture="environment" hidden>
+    <input type="file" id="scan-f2" accept="image/*" hidden>
+    <label class="opt" style="display:flex;gap:8px;align-items:center;font-size:14px;margin:4px 0"><input type="checkbox" id="scan-hq"> Točnije očitanje (sporije)</label>
+    <p id="scan-msg" class="hint" role="status"></p>
+    <img id="scan-prev" alt="Slika popisne liste" hidden>
+    <div id="scan-res" class="srs" hidden>
+      <h3 id="scan-sum"></h3>
+      <div class="dt"><label for="scan-date">Stanje na dan</label><input id="scan-date" autocomplete="off"></div>
+      <label class="opt"><input type="checkbox" id="scan-chg" checked> Prikaži samo promijenjena stanja</label>
+      <div id="scan-list"></div>
+      <details id="scan-miss"><summary id="scan-miss-t"></summary><div id="scan-miss-l" class="hint" style="margin:4px 0 0"></div></details>
+      <label class="opt"><input type="checkbox" id="scan-clr"> Obriši upisane količine (novi popis)</label>
+      <div class="sbtns"><button id="scan-apply" class="pbtn">Primijeni stanja</button><button id="scan-drop" class="pbtn alt">Odbaci</button></div>
+    </div>
+  </div>
+  <div id="pdfp" hidden>
+    <p class="hint">Sprema obračun s viškom i manjkom kao PDF na A4. Koristi količine upisane na ovom uređaju.</p>
+    <label class="only"><input type="checkbox" id="pdfonly"> Samo artikli s razlikom</label>
+    <button id="pdfbtn" class="pbtn">Spremi PDF</button>
+    <p id="pdfmsg" class="hint" role="status"></p>
+  </div>
+  <div id="rep" hidden>
+    <p class="noprint hint">Za ispis otvorite izbornik preglednika i odaberite Ispis (Ctrl+P). Papir A4, uspravno.</p>
+    <label class="noprint only"><input type="checkbox" id="only"> Samo artikli s razlikom</label>
+    <div id="repbody"></div>
+  </div>
+  <p class="foot">Unos se sprema na ovom uređaju. Razlika je količina minus stanje; minus znači manjak.</p>
+</div>
+
+<script>
+// [grupa, šifra, naziv, j.m., stanje, cijena KM]
+var D=[
+["Gazirani sokovi",14105,"Coca Cola 0.25","KOM.",200,4],["Gazirani sokovi",14100,"Cockta 0.275","KOM.",53,4],["Gazirani sokovi",14104,"Fanta 0.25","KOM.",92,4],["Gazirani sokovi",14095,"Red Bull 0.25","KOM.",4,7],["Gazirani sokovi",14101,"Schweppes Bitter 0.25","KOM.",25,4],["Gazirani sokovi",14096,"Schweppes Tonic 0.25","KOM.",36,4],["Gazirani sokovi",14094,"Sprite 0.25","KOM.",35,4],
+["Mineralne vode",12031,"Jana 0.25","KOM.",63,3.5],["Mineralne vode",12029,"Mineralna voda 0.25","KOM.",47,3.5],["Mineralne vode",12030,"Senzacija 0.25","KOM.",55,3.5],
+["Pivo",15033,"Heineken 0.33","KOM.",71,5],["Pivo",15032,"Ožujsko 0.33","KOM.",142,4],["Pivo",15023,"Somersby 0.33","KOM.",30,5.5],
+["Prirodni sokovi",13057,"Cedevita Limun","KOM.",181,3.5],["Prirodni sokovi",13058,"Cedevita Narandža","KOM.",169,3.5],["Prirodni sokovi",13045,"Crna Ribizla sok 0.20","KOM.",9,4],["Prirodni sokovi",13050,"Gusti Nektar 0.20","KOM.",48,4],["Prirodni sokovi",13073,"Hidra 0.25","KOM.",6,5],["Prirodni sokovi",13041,"Jabuka sok 0.20","KOM.",56,4],["Prirodni sokovi",13039,"Jagoda sok 0.20","KOM.",50,4],["Prirodni sokovi",13047,"Ledeni čaj 0.25","KOM.",6,4],["Prirodni sokovi",13040,"Narandža sok 0.20","KOM.",83,4],
+["Topli napici",11037,"Cappuccino Čokolada","KOM.",88,3],["Topli napici",11036,"Cappuccino Vanilija","KOM.",95,3],["Topli napici",11039,"Čaj Kamilica","KOM.",140,2],["Topli napici",11041,"Čaj Menta","KOM.",116,2],["Topli napici",11038,"Čaj Šipak","KOM.",122,2],["Topli napici",11040,"Čaj Voćni","KOM.",122,2],["Topli napici",11042,"Čaj Zeleni","KOM.",138,2],["Topli napici",11018,"Espresso","KOM.",336,2],["Topli napici",11019,"Nes 3 u 1","KOM.",233,3],["Topli napici",11022,"Ness Clasic","KOM.",35,2.5],["Topli napici",11023,"Topla čokolada","KOM.",109,3.5],
+["Vino",19030,"Bijelo Vino 0.187","KOM.",40,7],["Vino",19031,"Crno Vino 0.187","KOM.",14,7],["Vino",19019,"Vino Bijelo 1/1","LIT.",50.3,30],["Vino",19023,"Vino Crno 1/1","LIT.",16.3,30],
+["ŽAP",17178,"Ballantines 0.70","KOM.",3,130],["ŽAP",17179,"Belvedere 0.70","KOM.",6,150],["ŽAP",17177,"Chivas 0.70","KOM.",1,165],["ŽAP",17187,"Gin Mare 0.70","KOM.",3,195],["ŽAP",17182,"Grey Goose 0.70","KOM.",2,180],["ŽAP",17186,"Hendricks 0.70","KOM.",10,150],["ŽAP",17173,"Jack Daniels 0.70","KOM.",4,130],["ŽAP",17189,"Jack Daniels Apple 1/1","KOM.",-1.23,165],["ŽAP",17074,"Jack Daniel's Gentleman 1/1","LIT.",-0.09,184],["ŽAP",17077,"Jack Daniel's Sinatra 1/1","LIT.",-0.03,742],["ŽAP",17188,"Jagermeister 0.70","KOM.",31,90],["ŽAP",17069,"Jameson 1/1","LIT.",0.5,180],["ŽAP",17192,"Johnnie Walker Black 0.70","KOM.",6,150],["ŽAP",17136,"Johnnie Walker Blue 1/1","LIT.",-0.03,825],["ŽAP",17082,"Johnnie Walker Green 1/1","LIT.",-0.03,350],["ŽAP",17176,"Johnnie Walker Red 0.70","KOM.",8,130],["ŽAP",17061,"Konjak 1/1","LIT.",3.07,99],["ŽAP",17142,"Puschkin Black 1/1","LIT.",-4.11,132],["ŽAP",17141,"Puschkin Red 1/1","LIT.",-0.15,132],["ŽAP",17059,"Vlahovo 1/1","LIT.",2.44,99]
+];
+var KEY="popis-sank-2026-11-19-2100", st={mode:"pop",c:{},p:{},s:{},n:{},d:""};
+try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(p&&p.c)st.c=p.c;if(p&&p.mode)st.mode=p.mode;if(p&&p.p)st.p=p.p;if(p&&p.s)st.s=p.s;if(p&&p.n)st.n=p.n;if(p&&p.d)st.d=p.d}}catch(e){}
+var stDate=st.d||"19.11.2026, 21:00";
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+var CNT=[11018,17074,17187,17189,17069,17061,17142,17141,17059,17192];
+function fi(n){return (n<0?"−":"")+Math.abs(Math.trunc(n)).toLocaleString("hr-HR",{maximumFractionDigits:0})}
+function fn(o,n,sg){return o.cnt?(sg&&n>0?"+":"")+fi(n):fm(n,sg)}
+function cut(el){var v=el.value.replace(/[.,].*$/,"");if(v!==el.value)el.value=v}
+function fq(n){return (n>0?"+":n<0?"−":"")+Math.abs(n).toLocaleString("hr-HR",{maximumFractionDigits:2})}
+function fm(n,s){var t=Math.abs(n).toLocaleString("hr-HR",{minimumFractionDigits:2,maximumFractionDigits:2});return (s&&n>0?"+":(n<0&&Math.round(Math.abs(n)*100)>0?"−":""))+t}
+function num(v){if(v==null||v==="")return null;var x=parseFloat(String(v).replace(",","."));return isNaN(x)?null:x}
+var $=function(i){return document.getElementById(i)}, list=$("list"), rows=[], groups=[];
+
+var cur=null;
+D.forEach(function(r){
+  if(!cur||cur.name!==r[0]){
+    var det=document.createElement("details");det.open=true;
+    var sm=document.createElement("summary");
+    sm.innerHTML='<span></span><small></small>';sm.firstChild.textContent=r[0];
+    det.appendChild(sm);list.appendChild(det);
+    cur={name:r[0],el:det,small:sm.lastChild,rows:[]};groups.push(cur);
+  }
+  var row=document.createElement("div");row.className="row";
+  var id=String(r[1]),cnt=CNT.indexOf(r[1])>=0;
+  if(st.n[id]!=null)r[4]=st.n[id];
+  if(cnt){if(st.s[id]!=null)r[4]=st.s[id];r[4]=Math.trunc(r[4])}
+  row.innerHTML='<div class="name"></div><div class="meta"></div>'+
+   '<input class="in" inputmode="decimal" autocomplete="off" aria-label="Količina" placeholder="0">'+
+   '<div class="pr"><label for="p'+id+'">Cijena</label><input class="pin" id="p'+id+'" inputmode="decimal" autocomplete="off"><span>KM</span><button class="pb ok" hidden>Potvrdi</button><button class="pb no" hidden>Otkaži</button></div>'+
+   '<div class="sr"'+(cnt?'':' hidden')+'><label for="s'+id+'">Početno stanje brojčanika</label><input class="pin sin" id="s'+id+'" inputmode="decimal" autocomplete="off"><button class="pb ok sok" hidden>Potvrdi</button><button class="pb no sno" hidden>Otkaži</button></div>'+
+   '<div class="diff"><span class="dl"></span><span class="dv"></span></div>';
+  row.querySelector(".name").textContent=r[2];
+  row.querySelector(".meta").innerHTML='<span class="k">'+id+'</span> '+r[3]+' · stanje <b class="stv">'+(cnt?fi(r[4]):fm(r[4]))+'</b>';
+  var inp=row.querySelector(".in");inp.id="q"+id;
+  if(st.c[id]!=null)inp.value=st.c[id];
+  if(st.p[id]!=null)r[5]=st.p[id];
+  if(cnt&&inp.value)cut(inp);
+  inp.addEventListener("input",function(){
+    if(cnt)cut(inp);
+    if(inp.value==="")delete st.c[id];else st.c[id]=inp.value;
+    save();upd(o);summary();
+  });
+  var o={id:id,r:r,row:row,inp:inp,dl:row.querySelector(".dl"),dv:row.querySelector(".dv"),diff:row.querySelector(".diff"),text:(r[2]+" "+id).toLowerCase(),g:cur,cnt:cnt};
+  var pin=row.querySelector(".pin"),pok=row.querySelector(".pr .pb.ok"),pno=row.querySelector(".pr .pb.no");
+  function shown(){return String(r[5]).replace(".",",")}
+  function pend(){pok.hidden=pno.hidden=true}
+  pin.value=shown();
+  pin.addEventListener("input",function(){
+    var v=num(pin.value),ch=v!==null&&v>=0&&v!==r[5];
+    pok.hidden=!ch;pno.hidden=pin.value===shown();
+  });
+  function apply(){
+    var v=num(pin.value);if(v===null||v<0)return;
+    r[5]=v;st.p[id]=v;save();pin.value=shown();pend();upd(o);summary();
+  }
+  pok.addEventListener("click",apply);
+  pin.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();apply()}});
+  pno.addEventListener("click",function(){pin.value=shown();pend()});
+  if(cnt){
+    var sin=row.querySelector(".sin"),sok=row.querySelector(".sok"),sno=row.querySelector(".sno");
+    o.stv=row.querySelector(".stv");
+    var sshown=function(){return String(Math.trunc(r[4]))};
+    sin.value=sshown();
+    sin.addEventListener("input",function(){cut(sin);var v=num(sin.value),ch=v!==null&&v!==r[4];sok.hidden=!ch;sno.hidden=sin.value===sshown()});
+    var sapply=function(){var v=num(sin.value);if(v===null)return;r[4]=v;st.s[id]=v;save();sin.value=sshown();o.stv.textContent=fi(v);sok.hidden=sno.hidden=true;upd(o);summary()};
+    sok.addEventListener("click",sapply);
+    sin.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();sapply()}});
+    sno.addEventListener("click",function(){sin.value=sshown();sok.hidden=sno.hidden=true});
+  }
+  cur.rows.push(o);rows.push(o);cur.el.appendChild(row);
+});
+
+function upd(o){
+  var q=num(o.inp.value);
+  if(q===null){o.diff.classList.remove("on");return}
+  var d=Math.round((q-o.r[4])*100)/100, v=d*o.r[5];
+  o.diff.classList.add("on");
+  var cls=o.cnt?"cnt":d<0?"neg":d>0?"pos":"zero";
+  o.dl.innerHTML=(o.cnt?'potrošnja ':'razlika ')+'<span class="'+cls+'">'+(o.cnt?fq(d)+' '+(o.r[3]==='LIT.'?'l':'kom'):fm(d,true))+'</span>';
+  o.dv.innerHTML='<span class="'+cls+'">'+fm(v,true)+' KM</span>';
+}
+function summary(){
+  var n=0,tot=0,cp=0,cv=0,ch=false;
+  rows.forEach(function(o){var q=num(o.inp.value);if(q!==null){n++;var dd=Math.round((q-o.r[4])*100)/100;if(o.cnt){cp+=dd;cv+=dd*o.r[5];ch=true}else tot+=dd*o.r[5]}});
+  $("s-cnt").textContent=n+" / "+rows.length;
+  var sv=$("s-val");sv.textContent=fm(tot,true)+" KM";sv.className=tot<0?"neg":tot>0?"pos":"";
+  $("s-cons").textContent=fm(cv,true)+" KM";$("s-cons-wrap").classList.toggle("on",ch);
+  groups.forEach(function(g){
+    var c=g.rows.filter(function(o){return num(o.inp.value)!==null}).length;
+    g.small.textContent=c+" / "+g.rows.length;
+  });
+}
+
+function repBuild(){
+  var only=$("only").checked, man=0, vis=0, unc=0, cp=0, cv=0, h="";
+  h+='<div class="rh"><h2>Obračun popisa: višak i manjak</h2><p>Magacin: (MSANK) Šank · stanje '+stDate+' · ispisano '+new Date().toLocaleString("hr-HR")+'</p></div>';
+  var body="";
+  groups.forEach(function(g){
+    var part="";
+    g.rows.forEach(function(o){
+      var q=num(o.inp.value), d=null, v=null;
+      if(q===null){unc++}else{d=Math.round((q-o.r[4])*100)/100;v=d*o.r[5];if(o.cnt){cp+=d;cv+=v}else if(v<0)man+=v;else vis+=v}
+      if(only&&(d===null||d===0))return;
+      var cls=o.cnt?"cnt":d===null||d===0?"zero":d<0?"neg":"pos";
+      part+='<tr><td>'+o.id+'</td><td>'+o.r[2]+'</td><td>'+o.r[3]+'</td><td class="n">'+fm(o.r[5])+'</td><td class="n">'+fn(o,o.r[4])+'</td><td class="n">'+(q===null?"":fn(o,q))+'</td><td class="n '+cls+'">'+(d===null?"":fn(o,d,true))+'</td><td class="n '+cls+'">'+(v===null?"":fm(v,true))+'</td></tr>';
+    });
+    if(part)body+='<tr class="g"><td colspan="8">'+g.name+'</td></tr>'+part;
+  });
+  var saldo=man+vis;
+  h+='<div class="sumbox"><div><span>Manjak</span><b class="neg">'+fm(man,true)+' KM</b></div><div><span>Višak</span><b class="pos">'+fm(vis,true)+' KM</b></div><div><span>Saldo</span><b>'+fm(saldo,true)+' KM</b></div></div>';
+  if(cp||cv)h+='<p class="hint" style="margin-top:0">Artikli s brojčanikom: potrošnja '+fm(cv,true)+' KM. Nije uključeno u višak i manjak.</p>';
+  if(unc)h+='<p class="hint" style="margin-top:0">Neunesena količina za '+unc+' artikala.</p>';
+  h+='<div class="tw"><table class="rt"><thead><tr><th>Šif.</th><th>Naziv artikla</th><th>J.M.</th><th class="n">Cijena</th><th class="n">Stanje</th><th class="n">Količina</th><th class="n">Razlika</th><th class="n">Vrijednost KM</th></tr></thead><tbody>'+body+'</tbody></table></div>';
+  $("repbody").innerHTML=h;
+}
+$("only").addEventListener("change",repBuild);
+
+function calc(only){
+  var items=[],man=0,vis=0,unc=0,cp=0,cv=0;
+  groups.forEach(function(g){
+    var part=[];
+    g.rows.forEach(function(o){
+      var q=num(o.inp.value),d=null,v=null;
+      if(q===null){unc++}else{d=Math.round((q-o.r[4])*100)/100;v=d*o.r[5];if(o.cnt){cp+=d;cv+=v}else if(v<0)man+=v;else vis+=v}
+      if(only&&(d===null||d===0))return;
+      part.push({o:o,q:q,d:d,v:v});
+    });
+    if(part.length){items.push({g:g.name});part.forEach(function(p){items.push(p)})}
+  });
+  return {items:items,man:man,vis:vis,unc:unc,cp:cp,cv:cv};
+}
+function pdfPages(only){
+  var c=calc(only),W=1654,H=2339,m=90,rh=42,pages=[],cv,ctx,y,F="Inter, Arial, sans-serif";
+  var cols=[110,420,90,150,170,170,170,214],al=[0,0,0,1,1,1,1,1];
+  var heads=["Šif.","Naziv artikla","J.M.","Cijena","Stanje","Količina","Razlika","Vrijednost KM"];
+  var xs=[m];cols.forEach(function(w,i){xs.push(xs[i]+w)});
+  function cell(t,i,yy,col,bold){
+    ctx.font=(bold?"600 ":"")+"26px "+F;ctx.fillStyle=col;
+    if(al[i]){ctx.textAlign="right";ctx.fillText(t,xs[i+1]-18,yy)}else{ctx.textAlign="left";ctx.fillText(t,xs[i]+8,yy)}
+  }
+  function grid(fill){
+    if(fill){ctx.fillStyle="#e4e4e4";ctx.fillRect(m,y,W-2*m,rh)}
+    ctx.strokeStyle="#777";ctx.lineWidth=2;ctx.strokeRect(m,y,W-2*m,rh);
+    if(!fill||fill==="h"){ctx.lineWidth=1;for(var i=1;i<cols.length;i++){ctx.beginPath();ctx.moveTo(xs[i],y);ctx.lineTo(xs[i],y+rh);ctx.stroke()}}
+  }
+  function head(){grid("h");heads.forEach(function(h,i){cell(h,i,y+29,"#000",true)});y+=rh}
+  function np(first){
+    cv=document.createElement("canvas");cv.width=W;cv.height=H;ctx=cv.getContext("2d");
+    ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);pages.push(cv);y=m;
+    if(first){
+      ctx.textAlign="left";ctx.fillStyle="#000";ctx.font="700 54px "+F;ctx.fillText("Obračun popisa: višak i manjak",m,y+50);y+=78;
+      ctx.font="26px "+F;ctx.fillStyle="#444";ctx.fillText("Magacin: (MSANK) Šank · stanje "+stDate+" · ispisano "+new Date().toLocaleString("hr-HR"),m,y+10);y+=40;
+      var bw=(W-2*m-40)/3,bx=[["Manjak",c.man,"#a00"],["Višak",c.vis,"#060"],["Saldo",c.man+c.vis,"#000"]];
+      bx.forEach(function(b,i){
+        var x=m+i*(bw+20);ctx.strokeStyle="#777";ctx.lineWidth=2;ctx.strokeRect(x,y,bw,100);
+        ctx.textAlign="left";ctx.fillStyle="#444";ctx.font="24px "+F;ctx.fillText(b[0],x+16,y+34);
+        ctx.fillStyle=b[2];ctx.font="700 38px "+F;ctx.fillText(fm(b[1],true)+" KM",x+16,y+80);
+      });
+      y+=124;
+      if(c.cp||c.cv){ctx.fillStyle="#134e3a";ctx.font="24px "+F;ctx.fillText("Artikli s brojčanikom: potrošnja "+fm(c.cv,true)+" KM, nije uključeno u višak i manjak.",m,y);y+=34}
+      if(c.unc){ctx.fillStyle="#444";ctx.font="24px "+F;ctx.fillText("Neunesena količina za "+c.unc+" artikala.",m,y);y+=34}
+    }
+    head();
+  }
+  np(true);
+  c.items.forEach(function(it){
+    if(y+rh>H-m-30)np(false);
+    if(it.g){grid(true);ctx.textAlign="left";ctx.font="700 26px "+F;ctx.fillStyle="#000";ctx.fillText(it.g,m+8,y+29);y+=rh;return}
+    grid(false);
+    var d=it.d,o=it.o,col=o.cnt?"#134e3a":d===null||d===0?"#555":d<0?"#a00":"#060";
+    cell(o.id,0,y+29,"#000");cell(o.r[2],1,y+29,"#000");cell(o.r[3],2,y+29,"#000");
+    cell(fm(o.r[5]),3,y+29,"#000");cell(fn(o,o.r[4]),4,y+29,"#000");
+    cell(it.q===null?"":fn(o,it.q),5,y+29,"#000");
+    cell(d===null?"":fn(o,d,true),6,y+29,col,true);cell(it.v===null?"":fm(it.v,true),7,y+29,col,true);
+    y+=rh;
+  });
+  pages.forEach(function(p,i){
+    var x=p.getContext("2d");x.fillStyle="#444";x.font="24px "+F;
+    x.textAlign="left";x.fillText("Stanje: "+stDate,m,H-50);
+    x.textAlign="right";x.fillText("Strana "+(i+1)+" / "+pages.length,W-m,H-50);
+  });
+  return pages;
+}
+function buildPdf(jp,W,H){
+  var enc=new TextEncoder(),parts=[],len=0,offs=[];
+  function add(x){var b=typeof x==="string"?enc.encode(x):x;parts.push(b);len+=b.length}
+  var n=jp.length,total=2+3*n,i;
+  add("%PDF-1.4\n");
+  offs[1]=len;add("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+  var kids=[];for(i=0;i<n;i++)kids.push((3+3*i)+" 0 R");
+  offs[2]=len;add("2 0 obj\n<< /Type /Pages /Kids ["+kids.join(" ")+"] /Count "+n+" >>\nendobj\n");
+  for(i=0;i<n;i++){
+    var p=3+3*i,cs="q 595.28 0 0 841.89 0 0 cm /Im0 Do Q";
+    offs[p]=len;add(p+" 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 "+(p+2)+" 0 R >> >> /Contents "+(p+1)+" 0 R >>\nendobj\n");
+    offs[p+1]=len;add((p+1)+" 0 obj\n<< /Length "+cs.length+" >>\nstream\n"+cs+"\nendstream\nendobj\n");
+    offs[p+2]=len;add((p+2)+" 0 obj\n<< /Type /XObject /Subtype /Image /Width "+W+" /Height "+H+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+jp[i].length+" >>\nstream\n");
+    add(jp[i]);add("\nendstream\nendobj\n");
+  }
+  var xr=len;add("xref\n0 "+(total+1)+"\n0000000000 65535 f \n");
+  for(i=1;i<=total;i++)add(String(offs[i]).padStart(10,"0")+" 00000 n \n");
+  add("trailer\n<< /Size "+(total+1)+" /Root 1 0 R >>\nstartxref\n"+xr+"\n%%EOF\n");
+  return new Blob(parts,{type:"application/pdf"});
+}
+var dlP=null;
+try{if(window.claude&&window.claude.use){window.claude.use("downloads").then(function(d){dlP=d;if(!d){$("pdfbtn").disabled=true;$("pdfmsg").textContent="Spremanje datoteka nije dostupno u ovom prikazu. Koristite karticu Ispis i ispis iz preglednika."}}).catch(function(){})}}catch(e){}
+$("pdfbtn").addEventListener("click",async function(){
+  var b=this,msg=$("pdfmsg");
+  b.disabled=true;msg.textContent="Pripremam PDF…";
+  try{
+    var pages=pdfPages($("pdfonly").checked),jp=[];
+    for(var i=0;i<pages.length;i++){
+      var blob=await new Promise(function(r){pages[i].toBlob(r,"image/jpeg",0.92)});
+      jp.push(new Uint8Array(await blob.arrayBuffer()));
+    }
+    var pdf=buildPdf(jp,pages[0].width,pages[0].height);
+    var dl=dlP||await window.claude.use("downloads");
+    if(!dl){msg.textContent="Spremanje datoteka nije dostupno u ovom prikazu.";b.disabled=false;return}
+    var r=await dl.save({filename:"obracun-popisa-2026-11-19.pdf",data:pdf});
+    msg.textContent=r&&r.status==="saved"?"PDF je spremljen.":"PDF je poslan.";
+  }catch(e){
+    msg.textContent=(e&&e.code==="declined")?"Spremanje je otkazano.":"PDF nije spremljen. Pokušajte ponovno.";
+  }
+  b.disabled=false;
+});
+
+var smpP=null,scanCtl=null,scanItems=[],scanPrinted="";
+function setSub(){$("sub").textContent="Magacin MSANK · stanje "+stDate}
+setSub();
+try{if(window.claude&&window.claude.use){window.claude.use("sample").then(function(x){smpP=x;if(!x){scanOff("Skeniranje nije dostupno u ovom prikazu.")}}).catch(function(){})}}catch(e){}
+function scanOff(t){$("scan-cam").disabled=true;$("scan-pick").disabled=true;$("scan-msg").textContent=t}
+function scanBusy(b){$("scan-cam").disabled=b;$("scan-pick").disabled=b;$("scan-stop").hidden=!b}
+function scanTiles(file,max){
+  return createImageBitmap(file).then(function(bm){
+    var W=bm.width,H=bm.height,parts=[];
+    if(max>=4){parts=[[0,0,2,2],[1,0,2,2],[0,1,2,2],[1,1,2,2]]}
+    else if(max>=2){parts=[[0,0,2,1],[1,0,2,1]]}
+    else{parts=[[0,0,1,1]]}
+    return Promise.all(parts.map(function(q){
+      var cw=W/q[2],ch=H/q[3],ox=q[2]>1?cw*0.07:0,oy=q[3]>1?ch*0.05:0;
+      var x0=Math.max(0,q[0]*cw-ox),x1=Math.min(W,(q[0]+1)*cw+ox),y0=Math.max(0,q[1]*ch-oy),y1=Math.min(H,(q[1]+1)*ch+oy);
+      var w=x1-x0,h=y1-y0,k=Math.min(1,1700/Math.max(w,h));
+      var cv=document.createElement("canvas");cv.width=Math.round(w*k);cv.height=Math.round(h*k);
+      cv.getContext("2d").drawImage(bm,x0,y0,w,h,0,0,cv.width,cv.height);
+      return new Promise(function(r){cv.toBlob(r,"image/jpeg",0.9)});
+    }));
+  });
+}
+async function scanRun(file){
+  var msg=$("scan-msg");
+  $("scan-res").hidden=true;scanItems=[];
+  if(!file)return;
+  var smp=smpP||await window.claude.use("sample");
+  if(!smp){scanOff("Skeniranje nije dostupno u ovom prikazu.");return}
+  var lim=null;try{lim=await smp.limits()}catch(e){}
+  if(!lim||!lim.images){msg.textContent="Slanje slika nije dostupno u ovom prikazu.";return}
+  scanBusy(true);msg.textContent="Pripremam sliku…";
+  try{
+    try{$("scan-prev").src=URL.createObjectURL(file);$("scan-prev").hidden=false}catch(e){}
+    var blobs=await scanTiles(file,lim.images.maxCount);
+    msg.textContent="Čitam stanja… "+($("scan-hq").checked?"točnije očitanje može potrajati i do dvije minute.":"to može potrajati do minute.");
+    scanCtl=new AbortController();
+    var known=rows.map(function(o){return o.id+"|"+o.r[2]+"|"+o.r[3]}).join("\n");
+    var prompt="The attached image(s) show ONE printed A4 inventory sheet titled 'Popisna lista' (magacin Šank), photographed or scanned. If there are several images they are overlapping tiles of the same sheet (four: top-left, top-right, bottom-left, bottom-right; two: left, right). Each table row has: Šif. artikla (5-digit code), Naziv artikla, J.M., Stanje (a printed number in Croatian format, comma as decimal separator, may be negative), Količina (empty or handwritten: IGNORE it).\n\nRead the Stanje value of every article you can read clearly. Use only codes from this list (code|name|unit):\n"+known+"\n\nRules: never guess. If a row or value is not visible or unreadable, leave it out. The code must match the printed code exactly. Convert numbers to JSON numbers with a dot (50,30 -> 50.3, -1,23 -> -1.23). Also read the print time next to 'Vreme štampe' if visible.\n\nReply with only JSON of this shape: {\"printed\": \"19.11.2026, 21:00\" or null, \"items\": [{\"id\": 14105, \"stanje\": 200}]}";
+    var out=await smp.json(prompt,{images:blobs,modelTier:$("scan-hq").checked?"complex":"default",signal:scanCtl.signal,cache:false});
+    var byId={};rows.forEach(function(o){byId[o.id]=o});
+    var seen={};
+    (out&&out.items||[]).forEach(function(it){
+      var o=byId[String(it&&it.id)],v=Number(it&&it.stanje);
+      if(o&&isFinite(v)&&it.stanje!==null&&it.stanje!==""){seen[o.id]=v}
+    });
+    scanItems=Object.keys(seen).map(function(id){return {o:byId[id],nw:seen[id]}});
+    var pt=out&&out.printed?String(out.printed).replace(/:\d\d$/,""):"";
+    scanPrinted=pt;
+    scanRender();
+    msg.textContent=scanItems.length?"Provjerite očitana stanja i pritisnite Primijeni.":"Nije očitano nijedno stanje. Pokušajte s jasnijom slikom.";
+  }catch(e){
+    var c=e&&e.code;
+    msg.textContent=c==="cancelled"?"Skeniranje je zaustavljeno.":c==="not_granted"?"Skeniranje nije dopušteno za ovu stranicu.":c==="rate_limited"?"Previše zahtjeva. Pokušajte kasnije.":c==="image_rejected"?"Slika nije prihvaćena. Probajte drugu.":c==="invalid_json"?"Očitanje nije uspjelo. Pokušajte s jasnijom slikom.":"Skeniranje nije uspjelo. Pokušajte ponovno.";
+  }
+  scanBusy(false);
+}
+function scanRender(){
+  var only=$("scan-chg").checked,box=$("scan-list");box.textContent="";
+  var chg=0,miss=[];
+  var got={};scanItems.forEach(function(it){got[it.o.id]=1});
+  rows.forEach(function(o){if(!got[o.id])miss.push(o)});
+  scanItems.forEach(function(it){
+    var o=it.o,nv=o.cnt?Math.trunc(it.nw):it.nw,changed=nv!==o.r[4];
+    if(changed)chg++;
+    if(only&&!changed)return;
+    var row=document.createElement("div");row.className="sl"+(changed?" chg":"");
+    var k=document.createElement("span");k.textContent=o.id;
+    var n=document.createElement("span");n.className="sn";n.textContent=o.r[2];
+    var ol=document.createElement("span");ol.className="so";ol.textContent=o.cnt?fi(o.r[4]):fm(o.r[4]);
+    var ar=document.createElement("span");ar.className="sa";ar.textContent="→";
+    var inp=document.createElement("input");inp.inputMode="decimal";inp.value=String(nv).replace(".",",");
+    inp.setAttribute("aria-label","Novo stanje, "+o.r[2]);
+    inp.addEventListener("input",function(){var x=num(inp.value);if(x!==null)it.nw=x});
+    row.appendChild(k);row.appendChild(n);row.appendChild(ol);row.appendChild(ar);row.appendChild(inp);
+    box.appendChild(row);
+  });
+  if(!box.children.length){var e=document.createElement("p");e.className="hint";e.textContent=only?"Nijedno očitano stanje se ne razlikuje od trenutnog.":"Nema očitanih artikala.";box.appendChild(e)}
+  $("scan-sum").textContent="Očitano "+scanItems.length+" od "+rows.length+" artikala · promijenjeno "+chg;
+  $("scan-miss").hidden=!miss.length;
+  $("scan-miss-t").textContent="Nisu očitani ("+miss.length+")";
+  $("scan-miss-l").textContent=miss.map(function(o){return o.id+" "+o.r[2]}).join(" · ");
+  if(!$("scan-date").value)$("scan-date").value=scanPrinted||stDate;
+  $("scan-res").hidden=!scanItems.length;
+}
+function scanApply(){
+  var n=0;
+  scanItems.forEach(function(it){
+    var o=it.o,v=o.cnt?Math.trunc(it.nw):it.nw;
+    if(!isFinite(v))return;
+    o.r[4]=v;st.n[o.id]=v;
+    if(o.cnt){st.s[o.id]=v;var si=o.row.querySelector(".sin");if(si)si.value=String(v)}
+    var sv=o.row.querySelector(".stv");if(sv)sv.textContent=o.cnt?fi(v):fm(v);
+    n++;
+  });
+  if($("scan-clr").checked){st.c={};rows.forEach(function(o){o.inp.value=""})}
+  var d=$("scan-date").value.trim();if(d){st.d=d;stDate=d;setSub()}
+  save();rows.forEach(upd);summary();
+  $("scan-res").hidden=true;scanItems=[];$("scan-prev").hidden=true;
+  $("scan-msg").textContent="Stanja su primijenjena ("+n+" artikala).";
+}
+$("scan-cam").addEventListener("click",function(){$("scan-f1").value="";$("scan-f1").click()});
+$("scan-pick").addEventListener("click",function(){$("scan-f2").value="";$("scan-f2").click()});
+["scan-f1","scan-f2"].forEach(function(id){$(id).addEventListener("change",function(){scanRun(this.files&&this.files[0])})});
+$("scan-stop").addEventListener("click",function(){if(scanCtl)scanCtl.abort()});
+$("scan-chg").addEventListener("change",scanRender);
+$("scan-apply").addEventListener("click",scanApply);
+$("scan-drop").addEventListener("click",function(){scanItems=[];$("scan-res").hidden=true;$("scan-prev").hidden=true;$("scan-msg").textContent="Očitanje je odbačeno."});
+function mode(m){
+  st.mode=m;save();
+  document.body.classList.toggle("obr",m==="obr");
+  $("list").hidden=(m==="isp"||m==="pdf"||m==="scan");$("scanp").hidden=(m!=="scan");$("m-scan").setAttribute("aria-pressed",m==="scan");$("rep").hidden=(m!=="isp");$("pdfp").hidden=(m!=="pdf");$("m-pdf").setAttribute("aria-pressed",m==="pdf");$("m-isp").setAttribute("aria-pressed",m==="isp");
+  if(m==="isp")repBuild();
+  $("m-pop").setAttribute("aria-pressed",m==="pop");
+  $("m-obr").setAttribute("aria-pressed",m==="obr");
+  $("s-val-wrap").hidden=(m!=="obr");
+}
+$("m-pop").onclick=function(){mode("pop")};
+$("m-obr").onclick=function(){mode("obr")};
+$("m-isp").onclick=function(){mode("isp")};
+$("m-pdf").onclick=function(){mode("pdf")};
+$("m-scan").onclick=function(){mode("scan")};
+
+$("q").addEventListener("input",function(){
+  var t=this.value.trim().toLowerCase();
+  rows.forEach(function(o){o.row.hidden=t!==""&&o.text.indexOf(t)<0});
+  groups.forEach(function(g){
+    var any=g.rows.some(function(o){return !o.row.hidden});
+    g.el.hidden=!any;if(t!=="")g.el.open=true;
+  });
+});
+
+var rt=null;
+$("reset").onclick=function(){
+  var b=this;
+  if(!b.classList.contains("warn")){
+    b.classList.add("warn");b.textContent="Potvrdi brisanje";
+    rt=setTimeout(function(){b.classList.remove("warn");b.textContent="Obriši unos"},3500);return;
+  }
+  clearTimeout(rt);b.classList.remove("warn");b.textContent="Obriši unos";
+  st.c={};save();
+  rows.forEach(function(o){o.inp.value="";upd(o)});summary();
+};
+rows.forEach(upd);summary();mode(st.mode);
+</script>
